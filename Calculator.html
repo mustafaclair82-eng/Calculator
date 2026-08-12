@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Standard Web Calculator</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: Arial, sans-serif;
+    }
+    body {
+      background-color: #f4f4f9;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+    }
+
+    /* Calculator View */
+    #calculator {
+      width: 300px;
+      background: #333;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    }
+    #display {
+      width: 100%;
+      height: 50px;
+      background: #222;
+      color: #00ff66;
+      text-align: right;
+      font-size: 1.8rem;
+      padding: 10px;
+      border: none;
+      border-radius: 6px;
+      margin-bottom: 15px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    button {
+      height: 50px;
+      font-size: 1.2rem;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      background: #555;
+      color: white;
+    }
+    button:active {
+      background: #777;
+    }
+    button.operator {
+      background: #ff9500;
+    }
+
+    /* Secret Emulator View */
+    #emulator-view {
+      display: none;
+      width: 100vw;
+      height: 100vh;
+      background: #121212;
+      color: white;
+      flex-direction: column;
+      align-items: center;
+      padding: 15px;
+    }
+    .controls-bar {
+      display: flex;
+      gap: 15px;
+      align-items: center;
+      background: #222;
+      padding: 10px 20px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+    }
+    select, input[type="file"], button.load-btn {
+      padding: 6px 12px;
+      border-radius: 4px;
+      border: none;
+      background: #444;
+      color: white;
+      font-size: 0.9rem;
+    }
+    button.load-btn {
+      background: #28a745;
+      cursor: pointer;
+    }
+    .panic-info {
+      font-size: 0.85rem;
+      color: #aaa;
+    }
+    #game-container {
+      width: 800px;
+      height: 600px;
+      max-width: 95vw;
+      max-height: 80vh;
+      background: #000;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Calculator Interface -->
+  <div id="calculator">
+    <input type="text" id="display" readonly value="" />
+    <div class="grid">
+      <button onclick="clearDisplay()">C</button>
+      <button onclick="appendValue('/')" class="operator">÷</button>
+      <button onclick="appendValue('*')" class="operator">×</button>
+      <button onclick="appendValue('-')" class="operator">-</button>
+
+      <button onclick="appendValue('7')">7</button>
+      <button onclick="appendValue('8')">8</button>
+      <button onclick="appendValue('9')">9</button>
+      <button onclick="appendValue('+')" class="operator">+</button>
+
+      <button onclick="appendValue('4')">4</button>
+      <button onclick="appendValue('5')">5</button>
+      <button onclick="appendValue('6')">6</button>
+      <button onclick="calculate()" class="operator">=</button>
+
+      <button onclick="appendValue('1')">1</button>
+      <button onclick="appendValue('2')">2</button>
+      <button onclick="appendValue('3')">3</button>
+      <button onclick="appendValue('0')">0</button>
+    </div>
+  </div>
+
+  <!-- Emulator Interface -->
+  <div id="emulator-view">
+    <div class="controls-bar">
+      <label for="system-select">System:</label>
+      <select id="system-select">
+        <option value="snes">Super Nintendo (SNES)</option>
+        <option value="nds">Nintendo DS (NDS)</option>
+      </select>
+
+      <input type="file" id="rom-file" accept=".sfc,.smc,.nds,.zip" />
+      <button class="load-btn" onclick="startEmulator()">Launch Game</button>
+      <span class="panic-info">Press <strong>ESC</strong> to return to calculator</span>
+    </div>
+
+    <div id="game-container"></div>
+  </div>
+
+  <script>
+    const SECRET_CODE = "1234=";
+    let inputSequence = "";
+
+    function appendValue(val) {
+      document.getElementById('display').value += val;
+      inputSequence += val;
+    }
+
+    function clearDisplay() {
+      document.getElementById('display').value = "";
+      inputSequence = "";
+    }
+
+    function calculate() {
+      inputSequence += "=";
+      if (inputSequence.includes(SECRET_CODE)) {
+        openEmulatorView();
+        clearDisplay();
+        return;
+      }
+      try {
+        const expr = document.getElementById('display').value;
+        document.getElementById('display').value = eval(expr);
+      } catch (e) {
+        document.getElementById('display').value = "Error";
+      }
+      inputSequence = "";
+    }
+
+    function openEmulatorView() {
+      document.getElementById('calculator').style.display = 'none';
+      document.getElementById('emulator-view').style.display = 'flex';
+      document.title = "Retro Emulator";
+    }
+
+    function hideEmulatorView() {
+      document.getElementById('emulator-view').style.display = 'none';
+      document.getElementById('calculator').style.display = 'block';
+      document.title = "Standard Web Calculator";
+    }
+
+    // Launch EmulatorJS with the user-uploaded ROM
+    function startEmulator() {
+      const system = document.getElementById('system-select').value;
+      const fileInput = document.getElementById('rom-file');
+
+      if (!fileInput.files.length) {
+        alert("Please select a ROM file first.");
+        return;
+      }
+
+      const file = fileInput.files[0];
+      const romUrl = URL.createObjectURL(file);
+
+      // Configure EmulatorJS parameters
+      window.EJS_player = '#game-container';
+      window.EJS_gameUrl = romUrl;
+      window.EJS_core = system; // 'snes' or 'nds'
+      window.EJS_pathtodata = 'https://cdn.emulatorjs.org/stable/data/';
+
+      // Load loader script dynamically
+      const existingScript = document.getElementById('ejs-script');
+      if (existingScript) existingScript.remove();
+
+      const script = document.createElement('script');
+      script.id = 'ejs-script';
+      script.src = 'https://cdn.emulatorjs.org/stable/data/loader.js';
+      document.body.appendChild(script);
+    }
+
+    // Panic key setup (ESC)
+    window.addEventListener('keydown', (e) => {
+      if (e.key === "Escape") {
+        hideEmulatorView();
+      }
+    });
+  </script>
+</body>
+</html>
